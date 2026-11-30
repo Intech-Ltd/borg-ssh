@@ -18,11 +18,24 @@ services:
       # All Borg repositories
       - /volume1/backups:/backup
 
-      # Persistent SSH server state
-      - /volume1/backups/.ssh-server:/config
-
-      # Public-key authentication
-      - /volume1/backups/.ssh-server/authorized_keys:/home/borg/.ssh/authorized_keys:ro
+      # Persistent SSH server state (host key + authorized_keys).
+      # Deliberately OUTSIDE /backup: borg serve is restricted to /backup and
+      # must not be able to reach the SSH host key or authorized_keys.
+      - /volume1/borg-ssh-config:/config:ro
 
     security_opt:
       - no-new-privileges:true
+
+    # sshd must be able to drop privileges to the borg user, so it needs
+    # SETUID/SETGID. Everything else is unnecessary.
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - DAC_OVERRIDE
+      - AUDIT_WRITE
+
+    tmpfs:
+      - /run
