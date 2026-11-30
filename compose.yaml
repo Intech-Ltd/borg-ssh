@@ -1,0 +1,28 @@
+
+services:
+  borg-ssh:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: local/borg-ssh:1.4.5
+    container_name: borg-ssh
+
+    restart: unless-stopped
+    init: true
+
+    ports:
+      - "2222:2222"
+
+    volumes:
+      # All Borg repositories
+      - /volume1/backups:/backup
+
+      # Persistent SSH server state
+      - /volume1/backups/.ssh-server:/config
+
+      # Public-key authentication
+      - /volume1/backups/.ssh-server/authorized_keys:/home/borg/.ssh/authorized_keys:ro
+
+    security_opt:
+      - no-new-privileges:true
