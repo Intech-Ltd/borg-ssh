@@ -1,6 +1,6 @@
-# BackupBorg with SSH
+# BorgBackup with SSH
 
-This is a build for a custom container containing BackupBorg with SSH support.
+This is a build for a custom container containing BorgBackup with SSH support.
 
 Hard-coded for our environment:
 
