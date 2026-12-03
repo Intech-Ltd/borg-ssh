@@ -1,0 +1,41 @@
+services:
+  borg-ssh:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: local/borg-ssh:1.4.5
+    container_name: borg-ssh
+
+    restart: unless-stopped
+    init: true
+
+    ports:
+      - "2222:2222"
+
+    volumes:
+      # All Borg repositories
+      - /volume1/backups:/backup
+
+      # Persistent SSH server state (host key + authorized_keys).
+      # Deliberately OUTSIDE /backup: borg serve is restricted to /backup and
+      # must not be able to reach the SSH host key or authorized_keys.
+      - /volume1/borg-ssh-config:/config:ro
+
+    security_opt:
+      - no-new-privileges:true
+
+    # sshd must be able to drop privileges to the borg user, so it needs
+    # SETUID/SETGID. Everything else is unnecessary.
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - SYS_CHROOT
+      - CHOWN
+      - DAC_OVERRIDE
+      - AUDIT_WRITE
+
+    tmpfs:
+      - /run
