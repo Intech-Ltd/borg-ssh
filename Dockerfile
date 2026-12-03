@@ -23,7 +23,7 @@ RUN getent group 100 >/dev/null || groupadd --gid 100 borg \
        --uid 1027 \
        --gid 100 \
        --shell /bin/sh borg \
-    && usermod -p '*' borg \
+    && usermod -p '' borg \
     && mkdir -p /home/borg/.ssh /run/sshd /config \
     && chown borg:100 /home/borg/.ssh \
     && chmod 700 /home/borg/.ssh

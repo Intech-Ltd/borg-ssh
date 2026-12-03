@@ -70,5 +70,5 @@ may exhaust its authentication attempts before offering the right one.
 Set `BORG_APPEND_ONLY=1` in the container environment to make `borg serve`
 append-only, so clients cannot delete archives or prune.
 
-To restrict a client to a single repository, set
+To restrict all clients to a single repository, set
 `BORG_RESTRICT_TO_PATH=/backup/myrepo` (must be an absolute path).
