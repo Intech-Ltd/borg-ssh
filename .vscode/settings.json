@@ -3,5 +3,21 @@
     "editor.rulers": [
         80,
         120
-    ]
+    ],
+    "files.eol": "\n",
+    "files.insertFinalNewline": true,
+    "files.trimTrailingWhitespace": true,
+    "github.copilot.chat.codeGeneration.instructions": [
+        {
+            "file": ".antigravity/rules.md"
+        }
+    ],
+    "[markdown]": {
+        "editor.rulers": [
+            80
+        ],
+        "editor.wordWrap": "wordWrapColumn",
+        "editor.wordWrapColumn": 80,
+        "files.trimTrailingWhitespace": false
+    }
 }
