@@ -16,8 +16,9 @@ connection is forced through `/usr/local/bin/borg-serve-wrapper`, which:
 
 1. Rejects interactive sessions (no `SSH_ORIGINAL_COMMAND`).
 2. Rejects any command that is not `borg serve`.
-3. Rejects any client-supplied `borg serve` flag other than `--info`/`--debug`,
-   so a client cannot widen the restrictions below.
+3. Rejects any client-supplied `borg serve` flag other than the supported
+   logging flags (`--info`, `--debug`, `--error`, `--critical`, and
+   `--debug-topic=...`), so a client cannot widen the restrictions below.
 4. Executes `borg serve --restrict-to-path /backup`, which confines all
    repository access to `/backup`.
 
