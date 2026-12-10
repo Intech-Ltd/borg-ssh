@@ -30,8 +30,8 @@ install_file() {
 
 mkdir -p "$RUN_DIR/sshd" "$RUN_DIR/ssh"
 if [ "$IS_ROOT" -eq 1 ]; then
-	chown root:root "$RUN_DIR/ssh"
-	chmod 755 "$RUN_DIR/ssh"
+	chown root:root "$RUN_DIR" "$RUN_DIR/ssh"
+	chmod 755 "$RUN_DIR" "$RUN_DIR/ssh"
 fi
 
 # Verify /backup exists and is writable by the borg user.
@@ -211,8 +211,9 @@ if valid_keys == 0:
     sys.exit(1)
 PYEOF
 
-# Root-owned 0600 satisfies StrictModes yes and lets sshd read it without CAP_DAC_*.
-install_file 600 root root "$CONFIG_DIR/authorized_keys" "$RUN_DIR/ssh/authorized_keys"
+# Root-owned 0640 (group borg) satisfies StrictModes yes, lets sshd read it
+# without CAP_DAC_*, and lets borg read it after temporarily_use_uid(borg).
+install_file 640 root "$BORG_GID" "$CONFIG_DIR/authorized_keys" "$RUN_DIR/ssh/authorized_keys"
 
 # Set up non-blocking UNIX datagram socket for wrapper audit logs so container
 # logs capture wrapper events without risking a FIFO deadlock.

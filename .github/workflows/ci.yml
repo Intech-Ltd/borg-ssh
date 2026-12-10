@@ -77,7 +77,7 @@ jobs:
             -v "$WORK/config:/config:ro" \
             local/borg-ssh:ci
 
-          trap 'docker rm -f borg-ssh-ci >/dev/null 2>&1 || true; sudo rm -rf "$WORK"' EXIT
+          trap 'rc=$?; [ "$rc" -ne 0 ] && docker logs borg-ssh-ci || true; docker rm -f borg-ssh-ci >/dev/null 2>&1 || true; sudo rm -rf "$WORK"' EXIT
 
           # Wait for healthcheck to report healthy
           for _ in $(seq 1 15); do
