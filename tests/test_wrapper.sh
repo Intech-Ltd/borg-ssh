@@ -203,6 +203,11 @@ run_wrapper --restrict-to-path "$TMP_DIR/backup/client2"
 assert_eq "per-client escape global exits 1" "1" "$RC"
 rm -f "$TMP_DIR/borg-ssh.env"
 
+# 15b. Duplicate --restrict-to-path rejected
+TEST_SSH_CMD="borg serve"
+run_wrapper --restrict-to-path "$TMP_DIR/backup/client1" --restrict-to-path "$TMP_DIR/backup"
+assert_eq "duplicate --restrict-to-path exits 1" "1" "$RC"
+
 # 16. Non-blocking UNIX datagram audit socket (live listener + stale socket with no listener)
 python3 - "$TMP_DIR/borg-wrapper.sock" "$TMP_DIR/audit.log" <<'PYEOF' &
 import socket, sys
@@ -216,7 +221,16 @@ with open(out_path, "wb") as fh:
 s.close()
 PYEOF
 LISTENER_PID=$!
-sleep 0.2
+waited=0
+while [ ! -S "$TMP_DIR/borg-wrapper.sock" ]; do
+	if [ "$waited" -ge 50 ]; then
+		kill "$LISTENER_PID" 2>/dev/null || true
+		printf 'FAIL: audit socket did not appear within 2.5s\n' >&2
+		exit 1
+	fi
+	sleep 0.05
+	waited=$((waited + 1))
+done
 TEST_SSH_CMD="borg serve"
 run_wrapper
 wait "$LISTENER_PID"

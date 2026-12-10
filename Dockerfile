@@ -1,8 +1,7 @@
-# Pin BASE_IMAGE to a @sha256:... digest for reproducible production builds.
-ARG BASE_IMAGE=python:3.12-slim-trixie
+# Pin to a @sha256:... digest for reproducible production builds.
+FROM python:3.12-slim-trixie AS builder
 
-FROM ${BASE_IMAGE} AS builder
-
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     python3-dev \
@@ -17,11 +16,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && /opt/borg-venv/bin/pip install --no-cache-dir borgbackup==1.4.5 \
     && rm -rf /var/lib/apt/lists/*
 
-FROM ${BASE_IMAGE}
+FROM python:3.12-slim-trixie
 
 ARG BORG_UID=1027
 ARG BORG_GID=100
 
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends \
     openssh-server \
     libacl1 \

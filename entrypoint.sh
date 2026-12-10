@@ -28,12 +28,10 @@ install_file() {
 	fi
 }
 
-mkdir -p "$RUN_DIR/sshd" "$RUN_DIR/ssh" "$RUN_DIR/ssh/borg"
+mkdir -p "$RUN_DIR/sshd" "$RUN_DIR/ssh"
 if [ "$IS_ROOT" -eq 1 ]; then
 	chown root:root "$RUN_DIR/ssh"
 	chmod 755 "$RUN_DIR/ssh"
-	chown "$BORG_UID:$BORG_GID" "$RUN_DIR/ssh/borg"
-	chmod 700 "$RUN_DIR/ssh/borg"
 fi
 
 # Verify /backup exists and is writable by the borg user.
@@ -179,19 +177,28 @@ with open(path, "r", encoding="utf-8") as fh:
             sys.exit(1)
 
         i = 1
+        seen_restrict = False
         while i < len(cmd_args):
             arg = cmd_args[i]
             if arg == "--append-only":
                 i += 1
             elif arg == "--restrict-to-path":
+                if seen_restrict:
+                    print(f"ERROR: {path} line {line_no} has duplicate --restrict-to-path.", file=sys.stderr)
+                    sys.exit(1)
                 if i + 1 >= len(cmd_args) or not is_under_root(cmd_args[i + 1]):
                     print(f"ERROR: {path} line {line_no} has invalid --restrict-to-path.", file=sys.stderr)
                     sys.exit(1)
+                seen_restrict = True
                 i += 2
             elif arg.startswith("--restrict-to-path="):
+                if seen_restrict:
+                    print(f"ERROR: {path} line {line_no} has duplicate --restrict-to-path.", file=sys.stderr)
+                    sys.exit(1)
                 if not is_under_root(arg.split("=", 1)[1]):
                     print(f"ERROR: {path} line {line_no} has invalid --restrict-to-path.", file=sys.stderr)
                     sys.exit(1)
+                seen_restrict = True
                 i += 1
             else:
                 print(f"ERROR: {path} line {line_no} has unsupported wrapper option: {arg}", file=sys.stderr)
@@ -204,7 +211,8 @@ if valid_keys == 0:
     sys.exit(1)
 PYEOF
 
-install_file 600 "$BORG_UID" "$BORG_GID" "$CONFIG_DIR/authorized_keys" "$RUN_DIR/ssh/borg/authorized_keys"
+# Root-owned 0600 satisfies StrictModes yes and lets sshd read it without CAP_DAC_*.
+install_file 600 root root "$CONFIG_DIR/authorized_keys" "$RUN_DIR/ssh/authorized_keys"
 
 # Set up non-blocking UNIX datagram socket for wrapper audit logs so container
 # logs capture wrapper events without risking a FIFO deadlock.
@@ -246,7 +254,7 @@ KbdInteractiveAuthentication no
 PermitEmptyPasswords no
 UsePAM no
 
-AuthorizedKeysFile $RUN_DIR/ssh/borg/authorized_keys
+AuthorizedKeysFile $RUN_DIR/ssh/authorized_keys
 StrictModes yes
 
 DisableForwarding yes
