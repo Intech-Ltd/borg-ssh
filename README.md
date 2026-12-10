@@ -11,18 +11,21 @@ Hard-coded for our environment:
 
 ## Security model
 
-The `borg` account is **not** a general-purpose shell account. Every SSH
-connection is forced through `/usr/local/bin/borg-serve-wrapper`, which:
+The `borg` account is **not** a general-purpose shell account. Every SSH key in
+`authorized_keys` must specify `restrict` and
+`command="/usr/local/bin/borg-serve-wrapper ..."` (validated at container
+startup by `entrypoint.sh`), which:
 
 1. Rejects interactive sessions (no `SSH_ORIGINAL_COMMAND`).
-2. Rejects any command that is not `borg serve`.
+2. Rejects any command that is not `borg serve`, as well as any non-printable
+   characters.
 3. Rejects any client-supplied `borg serve` flag other than the supported
    logging flags (`--info`, `--debug`, `--error`, `--critical`, and
    `--debug-topic=...`), so a client cannot widen the restrictions below.
-4. Executes `borg serve --restrict-to-path /backup`, which confines all
-   repository access to `/backup`.
+4. Executes `borg serve --restrict-to-path /backup/<client>` (and optionally
+   `--append-only`), isolating each client key to its own repository subpath.
 
-Without the wrapper, anyone holding an authorized key would get arbitrary
+Without the wrapper, anyone holding an authorised key would get arbitrary
 `/bin/sh -c <command>` execution and could read or delete other repositories
 under `/backup`.
 
@@ -41,15 +44,19 @@ chmod 700 /volume1/borg-ssh-config
 # SSH host key
 ssh-keygen -q -t ed25519 -N '' -f /volume1/borg-ssh-config/ssh_host_ed25519_key
 
-# Authorized client keys (one per line)
-cp /path/to/client_key.pub /volume1/borg-ssh-config/authorized_keys
+# Authorised client keys (one per line, with restrict and per-client path isolation)
+cat > /volume1/borg-ssh-config/authorized_keys <<'EOF'
+restrict,command="/usr/local/bin/borg-serve-wrapper --restrict-to-path /backup/myrepo" ssh-ed25519 AAAA... client1
+EOF
 chmod 600 /volume1/borg-ssh-config/authorized_keys
+sudo chown -R root:root /volume1/borg-ssh-config
 ```
 
-Then start the container:
+By default, `compose.yaml` binds port `2222` to `127.0.0.1`. Set `BIND_IP` to
+your NAS LAN IP before starting the container:
 
 ```sh
-docker compose up -d --build
+BIND_IP=192.168.1.10 docker compose up -d --build
 ```
 
 ## Client usage
@@ -63,13 +70,28 @@ borg create ::{now} /path/to/data
 borg list
 ```
 
-`IdentitiesOnly=yes` is recommended: if the local agent holds many keys, sshd
+`IdentitiesOnly=yes` is recommended: if the local agent holds many keys, `sshd`
 may exhaust its authentication attempts before offering the right one.
 
 ## Optional hardening
 
-Set `BORG_APPEND_ONLY=1` in the container environment to make `borg serve`
-append-only, so clients cannot delete archives or prune.
+- `BORG_APPEND_ONLY=1` (or `true`/`yes`) in the container environment enforces
+  `--append-only` for all clients, so clients cannot delete archives or prune.
+  Set to `0`/`false`/`no` (or unset) to allow pruning/compacting.
+- `BORG_RESTRICT_TO_PATH=/backup/myrepo` restricts the global root path
+  (must be an absolute path under `/backup`). Per-key `--restrict-to-path`
+  options in `authorized_keys` must remain within this path.
+- `BORG_MEM_LIMIT=512m` adjusts the container memory limit in `compose.yaml`
+  (useful when running `borg check` or `borg compact` on large repositories).
 
-To restrict all clients to a single repository, set
-`BORG_RESTRICT_TO_PATH=/backup/myrepo` (must be an absolute path).
+`BORG_APPEND_ONLY` and `BORG_RESTRICT_TO_PATH` are validated at startup by
+`entrypoint.sh` and written to `/run/borg-ssh.env` for `borg-serve-wrapper`.
+
+## Testing and linting
+
+Run the shell linter and unit test suite locally:
+
+```sh
+shellcheck entrypoint.sh borg-serve-wrapper.sh tests/*.sh
+sh tests/run_tests.sh
+```

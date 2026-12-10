@@ -1,8 +1,9 @@
+# Pin BASE_IMAGE to a @sha256:... digest for reproducible production builds.
+ARG BASE_IMAGE=python:3.12-slim-trixie
 
-FROM python:3.12-slim-trixie
+FROM ${BASE_IMAGE} AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    openssh-server \
     build-essential \
     python3-dev \
     pkg-config \
@@ -12,20 +13,39 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libzstd-dev \
     libxxhash-dev \
     libb2-dev \
-    && pip install --no-cache-dir borgbackup==1.4.5 \
+    && python3 -m venv /opt/borg-venv \
+    && /opt/borg-venv/bin/pip install --no-cache-dir borgbackup==1.4.5 \
     && rm -rf /var/lib/apt/lists/*
+
+FROM ${BASE_IMAGE}
+
+ARG BORG_UID=1027
+ARG BORG_GID=100
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openssh-server \
+    libacl1 \
+    liblz4-1 \
+    libzstd1 \
+    libxxhash0 \
+    libb2-1 \
+    && rm -f /etc/ssh/ssh_host_* \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /opt/borg-venv /opt/borg-venv
+RUN ln -s /opt/borg-venv/bin/borg /usr/local/bin/borg
 
 # Give the account a non-hash password field. Without this the account is
 # "locked" (!) and sshd refuses key auth with "account is locked".
 # '*' can never match a password, so password login stays impossible.
-RUN getent group 100 >/dev/null || groupadd --gid 100 borg \
+RUN getent group "${BORG_GID}" >/dev/null || groupadd --gid "${BORG_GID}" borg \
     && useradd --create-home \
-       --uid 1027 \
-       --gid 100 \
+       --uid "${BORG_UID}" \
+       --gid "${BORG_GID}" \
        --shell /bin/sh borg \
-    && usermod -p '' borg \
-    && mkdir -p /home/borg/.ssh /run/sshd /config \
-    && chown borg:100 /home/borg/.ssh \
+    && usermod -p '*' borg \
+    && mkdir -p /home/borg/.ssh /run/sshd /config /backup \
+    && chown "borg:${BORG_GID}" /home/borg/.ssh \
     && chmod 700 /home/borg/.ssh
 
 COPY entrypoint.sh /entrypoint.sh
@@ -33,5 +53,8 @@ COPY borg-serve-wrapper.sh /usr/local/bin/borg-serve-wrapper
 RUN chmod 755 /entrypoint.sh /usr/local/bin/borg-serve-wrapper
 
 EXPOSE 2222
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD kill -0 "$(cat /run/sshd.pid)" 2>/dev/null && grep -qiE '^ *[0-9]+: [0-9A-F]+:08AE [0-9A-F]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2>/dev/null || exit 1
 
 ENTRYPOINT ["/entrypoint.sh"]

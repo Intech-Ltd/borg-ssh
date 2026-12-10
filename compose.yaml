@@ -9,9 +9,14 @@ services:
 
     restart: unless-stopped
     init: true
+    read_only: true
+
+    mem_limit: ${BORG_MEM_LIMIT:-512m}
+    cpus: "1.0"
+    pids_limit: 64
 
     ports:
-      - "2222:2222"
+      - "${BIND_IP:-127.0.0.1}:2222:2222"
 
     volumes:
       # All Borg repositories
@@ -26,7 +31,7 @@ services:
       - no-new-privileges:true
 
     # sshd must be able to drop privileges to the borg user, so it needs
-    # SETUID/SETGID. Everything else is unnecessary.
+    # SETUID/SETGID (plus SYS_CHROOT/CHOWN for privilege separation).
     cap_drop:
       - ALL
     cap_add:
@@ -34,8 +39,20 @@ services:
       - SETGID
       - SYS_CHROOT
       - CHOWN
-      - DAC_OVERRIDE
-      - AUDIT_WRITE
 
     tmpfs:
-      - /run
+      - /run:noexec,nosuid,nodev
+      - /tmp:noexec,nosuid,nodev
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 \"$(cat /run/sshd.pid)\" 2>/dev/null && grep -qiE '^ *[0-9]+: [0-9A-F]+:08AE [0-9A-F]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2>/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

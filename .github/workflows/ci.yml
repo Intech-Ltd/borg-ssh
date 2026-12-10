@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [main, feat-*]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run ShellCheck
+        run: shellcheck entrypoint.sh borg-serve-wrapper.sh tests/*.sh
+
+      - name: Run unit tests
+        run: sh tests/run_tests.sh
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Lint Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+
+  container-integration:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t local/borg-ssh:ci .
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: local/borg-ssh:ci
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+      - name: Run container integration tests
+        run: |
+          set -eu
+          WORK="$(mktemp -d)"
+          mkdir -p "$WORK/config" "$WORK/backups/client1" "$WORK/backups/client2" "$WORK/src"
+          sudo chown -R 1027:100 "$WORK/backups"
+          echo "hello borg" > "$WORK/src/file.txt"
+
+          ssh-keygen -q -t ed25519 -N '' -f "$WORK/config/ssh_host_ed25519_key"
+          ssh-keygen -q -t ed25519 -N '' -f "$WORK/client1_key"
+          ssh-keygen -q -t ed25519 -N '' -f "$WORK/client2_key"
+
+          {
+            printf 'restrict,command="/usr/local/bin/borg-serve-wrapper --restrict-to-path /backup/client1 --append-only" %s\n' "$(cat "$WORK/client1_key.pub")"
+            printf 'restrict,command="/usr/local/bin/borg-serve-wrapper --restrict-to-path /backup/client2" %s\n' "$(cat "$WORK/client2_key.pub")"
+          } > "$WORK/config/authorized_keys"
+          chmod 700 "$WORK/config"
+          chmod 600 "$WORK/config/ssh_host_ed25519_key" "$WORK/config/authorized_keys"
+          sudo chown -R root:root "$WORK/config"
+
+          docker run -d --name borg-ssh-ci \
+            --read-only \
+            --security-opt no-new-privileges:true \
+            --cap-drop ALL \
+            --cap-add SETUID --cap-add SETGID --cap-add SYS_CHROOT --cap-add CHOWN \
+            --tmpfs /run:noexec,nosuid,nodev \
+            --tmpfs /tmp:noexec,nosuid,nodev \
+            --health-interval=2s --health-start-period=1s \
+            -p 127.0.0.1:2222:2222 \
+            -v "$WORK/backups:/backup" \
+            -v "$WORK/config:/config:ro" \
+            local/borg-ssh:ci
+
+          trap 'docker rm -f borg-ssh-ci >/dev/null 2>&1 || true; sudo rm -rf "$WORK"' EXIT
+
+          # Wait for healthcheck to report healthy
+          for _ in $(seq 1 15); do
+            status="$(docker inspect --format='{{.State.Health.Status}}' borg-ssh-ci)"
+            [ "$status" = "healthy" ] && break
+            sleep 2
+          done
+          [ "$(docker inspect --format='{{.State.Health.Status}}' borg-ssh-ci)" = "healthy" ]
+
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends borgbackup
+
+          export BORG_PASSPHRASE="ci-test-passphrase"
+          export BORG_RSH="ssh -i $WORK/client1_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes"
+          export BORG_REPO="ssh://borg@127.0.0.1:2222/backup/client1/repo"
+
+          # Interactive & arbitrary commands must fail
+          ! ssh -p 2222 -i "$WORK/client1_key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null borg@127.0.0.1
+          ! ssh -p 2222 -i "$WORK/client1_key" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null borg@127.0.0.1 id
+
+          # Borg init & create must succeed
+          borg init --encryption=repokey
+          borg create ::arch1 "$WORK/src"
+          borg list
+
+          # Append-only mode skips compaction and preserves data segments
+          borg delete ::arch1
+          borg compact --info 2>&1 | grep -qi 'append-only'
+          [ -n "$(sudo find "$WORK/backups/client1/repo/data" -type f)" ]
+
+          # Cross-repo access must fail
+          ! BORG_REPO="ssh://borg@127.0.0.1:2222/backup/client2/repo" borg init --encryption=repokey
+
+          # Audit log from UNIX datagram socket must appear in container logs
+          docker logs borg-ssh-ci | grep -q 'borg-serve-wrapper: exec: borg serve --restrict-to-path /backup/client1 --append-only'
+
+          # Verify mismatched authorized_keys vs BORG_RESTRICT_TO_PATH fails fast
+          docker rm -f borg-ssh-ci
+          ! docker run --rm \
+            --read-only \
+            --security-opt no-new-privileges:true \
+            --cap-drop ALL \
+            --cap-add SETUID --cap-add SETGID --cap-add SYS_CHROOT --cap-add CHOWN \
+            --tmpfs /run:noexec,nosuid,nodev \
+            --tmpfs /tmp:noexec,nosuid,nodev \
+            -e BORG_RESTRICT_TO_PATH=/backup/client2 \
+            -v "$WORK/backups:/backup" \
+            -v "$WORK/config:/config:ro" \
+            local/borg-ssh:ci
+
+          # Stage separate config for client2 without per-key --restrict-to-path
+          mkdir -p "$WORK/config-client2"
+          sudo cp "$WORK/config/ssh_host_ed25519_key" "$WORK/config-client2/ssh_host_ed25519_key"
+          printf 'restrict,command="/usr/local/bin/borg-serve-wrapper" %s\n' "$(cat "$WORK/client2_key.pub")" > "$WORK/config-client2/authorized_keys"
+          chmod 700 "$WORK/config-client2"
+          sudo chmod 600 "$WORK/config-client2/ssh_host_ed25519_key"
+          chmod 600 "$WORK/config-client2/authorized_keys"
+          sudo chown -R root:root "$WORK/config-client2"
+
+          # Verify global BORG_APPEND_ONLY=1 & BORG_RESTRICT_TO_PATH propagation
+          docker run -d --name borg-ssh-ci \
+            --read-only \
+            --security-opt no-new-privileges:true \
+            --cap-drop ALL \
+            --cap-add SETUID --cap-add SETGID --cap-add SYS_CHROOT --cap-add CHOWN \
+            --tmpfs /run:noexec,nosuid,nodev \
+            --tmpfs /tmp:noexec,nosuid,nodev \
+            --health-interval=2s --health-start-period=1s \
+            -e BORG_APPEND_ONLY=1 \
+            -e BORG_RESTRICT_TO_PATH=/backup/client2 \
+            -p 127.0.0.1:2222:2222 \
+            -v "$WORK/backups:/backup" \
+            -v "$WORK/config-client2:/config:ro" \
+            local/borg-ssh:ci
+
+          for _ in $(seq 1 15); do
+            status="$(docker inspect --format='{{.State.Health.Status}}' borg-ssh-ci)"
+            [ "$status" = "healthy" ] && break
+            sleep 2
+          done
+          [ "$(docker inspect --format='{{.State.Health.Status}}' borg-ssh-ci)" = "healthy" ]
+
+          export BORG_RSH="ssh -i $WORK/client2_key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentitiesOnly=yes"
+          export BORG_REPO="ssh://borg@127.0.0.1:2222/backup/client2/repo"
+          borg init --encryption=repokey
+          borg create ::arch1 "$WORK/src"
+          borg compact --info 2>&1 | grep -qi 'append-only'
+          docker logs borg-ssh-ci | grep -q 'borg-serve-wrapper: exec: borg serve --restrict-to-path /backup/client2 --append-only'
