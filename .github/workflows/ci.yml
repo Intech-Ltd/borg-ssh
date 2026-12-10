@@ -102,10 +102,15 @@ jobs:
           borg create ::arch1 "$WORK/src"
           borg list
 
-          # Append-only mode skips compaction and preserves data segments
+          # Append-only mode preserves existing data segments even after delete + compact
+          before_segments="$(sudo find "$WORK/backups/client1/repo/data" -type f | sort)"
+          [ -n "$before_segments" ]
           borg delete ::arch1
-          borg compact --info 2>&1 | grep -qi 'append-only'
-          [ -n "$(sudo find "$WORK/backups/client1/repo/data" -type f)" ]
+          borg compact --info
+          after_segments="$(sudo find "$WORK/backups/client1/repo/data" -type f | sort)"
+          for seg in $before_segments; do
+            printf '%s\n' "$after_segments" | grep -Fxq "$seg"
+          done
 
           # Cross-repo access must fail
           ! BORG_REPO="ssh://borg@127.0.0.1:2222/backup/client2/repo" borg init --encryption=repokey
@@ -163,5 +168,5 @@ jobs:
           export BORG_REPO="ssh://borg@127.0.0.1:2222/backup/client2/repo"
           borg init --encryption=repokey
           borg create ::arch1 "$WORK/src"
-          borg compact --info 2>&1 | grep -qi 'append-only'
+          borg compact --info
           docker logs borg-ssh-ci | grep -q 'borg-serve-wrapper: exec: borg serve --restrict-to-path /backup/client2 --append-only'

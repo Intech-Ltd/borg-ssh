@@ -77,8 +77,10 @@ may exhaust its authentication attempts before offering the right one.
 ## Optional hardening
 
 - `BORG_APPEND_ONLY=1` (or `true`/`yes`) in the container environment enforces
-  `--append-only` for all clients, so clients cannot delete archives or prune.
-  Set to `0`/`false`/`no` (or unset) to allow pruning/compacting.
+  `--append-only` for all clients, preventing existing repository data segments
+  from being deleted or overwritten (even if a client runs `borg delete` or
+  `borg prune`, data remains recoverable server-side via the transaction log).
+  Set to `0`/`false`/`no` (or unset) when running `borg compact` to reclaim space.
 - `BORG_RESTRICT_TO_PATH=/backup/myrepo` restricts the global root path
   (must be an absolute path under `/backup`). Per-key `--restrict-to-path`
   options in `authorized_keys` must remain within this path.
