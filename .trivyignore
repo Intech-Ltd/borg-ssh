@@ -1,0 +1,4 @@
+# borgbackup==1.4.5 explicitly pins "msgpack >=1.0.3, <=1.2.1" in pyproject.toml
+# and warns that other msgpack versions are unsupported. Ignore until borgbackup
+# releases a version supporting msgpack >=1.2.3.
+CVE-2026-114613

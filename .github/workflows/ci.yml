@@ -40,6 +40,8 @@ jobs:
         with:
           image-ref: local/borg-ssh:ci
           severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          trivyignores: .trivyignore
           exit-code: "1"
 
       - name: Run container integration tests

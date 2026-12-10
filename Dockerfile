@@ -2,7 +2,7 @@
 FROM python:3.12-slim-trixie AS builder
 
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     build-essential \
     python3-dev \
     pkg-config \
@@ -22,7 +22,7 @@ ARG BORG_UID=1027
 ARG BORG_GID=100
 
 # hadolint ignore=DL3008
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     openssh-server \
     libacl1 \
     liblz4-1 \
