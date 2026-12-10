@@ -1,5 +1,5 @@
-# Pin to a @sha256:... digest for reproducible production builds.
-FROM python:3.12-slim-trixie AS builder
+# Pinned to the python:3.12-slim-trixie manifest list digest for reproducible builds.
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
 
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
@@ -16,7 +16,7 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
     && /opt/borg-venv/bin/pip install --no-cache-dir borgbackup==1.4.5 \
     && rm -rf /var/lib/apt/lists/*
 
-FROM python:3.12-slim-trixie
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ARG BORG_UID=1027
 ARG BORG_GID=100

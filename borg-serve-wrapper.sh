@@ -178,7 +178,7 @@ while [ "$i" -lt "$count" ]; do
 	arg="$1"
 	shift
 	case "$arg" in
-	--info | --debug | --error | --critical)
+	--info | --debug | --error | --critical | --umask=077)
 		set -- "$@" "$arg"
 		;;
 	--debug-topic=*)

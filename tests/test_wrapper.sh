@@ -132,11 +132,11 @@ assert_eq "valid borg serve exits 0" "0" "$RC"
 assert_eq "valid borg serve silent stderr" "" "$STDERR"
 assert_eq "valid borg serve args" "BORG_CALLED: [serve] [--restrict-to-path] [$TMP_DIR/backup]" "$STDOUT"
 
-# 9. Valid logging flags preserved
-TEST_SSH_CMD="borg serve --info --debug-topic=borg.remote_1-2"
+# 9. Valid logging flags and --umask=077 preserved
+TEST_SSH_CMD="borg serve --info --umask=077 --debug-topic=borg.remote_1-2"
 run_wrapper
 assert_eq "valid logging flags exits 0" "0" "$RC"
-assert_eq "valid logging flags args" "BORG_CALLED: [serve] [--restrict-to-path] [$TMP_DIR/backup] [--info] [--debug-topic=borg.remote_1-2]" "$STDOUT"
+assert_eq "valid logging flags args" "BORG_CALLED: [serve] [--restrict-to-path] [$TMP_DIR/backup] [--info] [--umask=077] [--debug-topic=borg.remote_1-2]" "$STDOUT"
 
 # 10. Env file propagation (KEY=VALUE format) and boolean parsing
 cat > "$TMP_DIR/borg-ssh.env" <<EOF

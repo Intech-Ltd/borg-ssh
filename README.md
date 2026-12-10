@@ -21,7 +21,8 @@ startup by `entrypoint.sh`), which:
    characters.
 3. Rejects any client-supplied `borg serve` flag other than the supported
    logging flags (`--info`, `--debug`, `--error`, `--critical`, and
-   `--debug-topic=...`), so a client cannot widen the restrictions below.
+   `--debug-topic=...`) and `--umask=077`, so a client cannot widen the
+   restrictions below.
 4. Executes `borg serve --restrict-to-path /backup/<client>` (and optionally
    `--append-only`), isolating each client key to its own repository subpath.
 
