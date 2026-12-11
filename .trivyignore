@@ -1,0 +1,8 @@
+# Risk acceptance for msgpack==1.2.1 (CVE-2026-114613: DoS via map deserialization):
+# - borgbackup==1.4.5 explicitly pins "msgpack >=1.0.3, <=1.2.1" in pyproject.toml
+#   and warns that any other msgpack version is unsupported.
+# - Compensating mitigations: borg serve is reachable only by authenticated SSH keys
+#   with `restrict` and per-client path confinement, and the container enforces
+#   cgroup memory/PID limits (mem_limit, pids_limit) in compose.yaml.
+# - Re-evaluate when borgbackup 1.4.6+ is released with msgpack >=1.2.3 support.
+CVE-2026-114613 exp:2027-06-01
