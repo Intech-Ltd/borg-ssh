@@ -134,6 +134,7 @@ if [ "$CLI_APPEND_ONLY" = "1" ]; then
 	APPEND_ONLY="1"
 fi
 
+BACKUP_CANON="$(realpath -m -- "$BACKUP_ROOT")"
 GLOBAL_RESTRICT="${BORG_RESTRICT_TO_PATH:-$BACKUP_ROOT}"
 if ! GLOBAL_RESTRICT="$(canonicalise_under "$GLOBAL_RESTRICT" "$BACKUP_ROOT")"; then
 	reject "BORG_RESTRICT_TO_PATH must be within $BACKUP_ROOT"
@@ -142,6 +143,9 @@ fi
 if [ -n "$CLI_RESTRICT_TO_PATH" ]; then
 	if ! RESTRICT_TO_PATH="$(canonicalise_under "$CLI_RESTRICT_TO_PATH" "$GLOBAL_RESTRICT")"; then
 		reject "per-key --restrict-to-path must be within $GLOBAL_RESTRICT"
+	fi
+	if [ "$GLOBAL_RESTRICT" = "$BACKUP_CANON" ] && [ "$RESTRICT_TO_PATH" = "$BACKUP_CANON" ]; then
+		reject "per-key --restrict-to-path must be a subdirectory of $BACKUP_ROOT"
 	fi
 else
 	RESTRICT_TO_PATH="$GLOBAL_RESTRICT"

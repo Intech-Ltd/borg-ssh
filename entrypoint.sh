@@ -154,6 +154,8 @@ def is_under_root(target: str) -> bool:
     if not PATH_RE.match(target):
         return False
     canon_target = os.path.realpath(target)
+    if canon_root == canon_backup:
+        return canon_target.startswith(canon_root + "/")
     return canon_target == canon_root or canon_target.startswith(canon_root + "/")
 
 valid_keys = 0
