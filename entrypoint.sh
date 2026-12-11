@@ -40,7 +40,7 @@ if [ ! -d "$BACKUP_DIR" ]; then
 	exit 1
 fi
 if [ "$IS_ROOT" -eq 1 ]; then
-	if ! setpriv --reuid="$BORG_UID" --regid="$BORG_GID" --clear-groups test -w "$BACKUP_DIR"; then
+	if ! python3 -c 'import os, sys; os.setgid(int(sys.argv[1])); os.setuid(int(sys.argv[2])); sys.exit(0 if os.access(sys.argv[3], os.W_OK) else 1)' "$BORG_GID" "$BORG_UID" "$BACKUP_DIR"; then
 		echo "ERROR: $BACKUP_DIR is missing or not writable by $BORG_USER." >&2
 		exit 1
 	fi
@@ -132,7 +132,7 @@ if [ ! -s "$CONFIG_DIR/authorized_keys" ]; then
 	exit 1
 fi
 
-python3 - "$CONFIG_DIR/authorized_keys" "$CANON_RESTRICT" <<'PYEOF'
+python3 - "$CONFIG_DIR/authorized_keys" "$CANON_RESTRICT" "$CANON_BACKUP" <<'PYEOF'
 import os
 import re
 import shlex
@@ -148,6 +148,7 @@ PATH_RE = re.compile(r'^/[A-Za-z0-9._/-]+$')
 
 path = sys.argv[1]
 canon_root = os.path.realpath(sys.argv[2])
+canon_backup = os.path.realpath(sys.argv[3])
 
 def is_under_root(target: str) -> bool:
     if not PATH_RE.match(target):
@@ -203,6 +204,14 @@ with open(path, "r", encoding="utf-8") as fh:
             else:
                 print(f"ERROR: {path} line {line_no} has unsupported wrapper option: {arg}", file=sys.stderr)
                 sys.exit(1)
+
+        if not seen_restrict and canon_root == canon_backup:
+            print(
+                f"ERROR: {path} line {line_no} must specify --restrict-to-path "
+                "when BORG_RESTRICT_TO_PATH is not narrowed below /backup.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
         valid_keys += 1
 

@@ -143,6 +143,16 @@ run_entrypoint
 assert_eq "authorized_keys duplicate --restrict-to-path exits 1" "1" "$RC"
 
 setup_env
+printf 'restrict,command="/usr/local/bin/borg-serve-wrapper" ssh-ed25519 AAAA pathless\n' > "$TMP_DIR/case/config/authorized_keys"
+run_entrypoint
+assert_eq "pathless key without narrowed global root exits 1" "1" "$RC"
+
+setup_env
+printf 'restrict,command="/usr/local/bin/borg-serve-wrapper" ssh-ed25519 AAAA pathless\n' > "$TMP_DIR/case/config/authorized_keys"
+BORG_RESTRICT_TO_PATH="$TMP_DIR/case/backup/client1" run_entrypoint
+assert_eq "pathless key with narrowed global root exits 0" "0" "$RC"
+
+setup_env
 printf 'restrict,command="/usr/local/bin/borg-serve-wrapper --append-only --restrict-to-path=%s/case/backup/client1" ssh-ed25519 AAAA eq\n' "$TMP_DIR" > "$TMP_DIR/case/config/authorized_keys"
 run_entrypoint
 assert_eq "authorized_keys --append-only and = syntax exits 0" "0" "$RC"
