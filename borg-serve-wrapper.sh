@@ -117,6 +117,9 @@ while [ "$#" -gt 0 ]; do
 			reject "invalid wrapper configuration: duplicate --restrict-to-path"
 		fi
 		CLI_RESTRICT_TO_PATH="${1#--restrict-to-path=}"
+		if [ -z "$CLI_RESTRICT_TO_PATH" ]; then
+			reject "invalid wrapper configuration: missing --restrict-to-path value"
+		fi
 		shift
 		;;
 	--append-only)

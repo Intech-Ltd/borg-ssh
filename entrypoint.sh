@@ -40,7 +40,7 @@ if [ ! -d "$BACKUP_DIR" ]; then
 	exit 1
 fi
 if [ "$IS_ROOT" -eq 1 ]; then
-	if ! python3 -c 'import os, sys; os.setgid(int(sys.argv[1])); os.setuid(int(sys.argv[2])); sys.exit(0 if os.access(sys.argv[3], os.W_OK) else 1)' "$BORG_GID" "$BORG_UID" "$BACKUP_DIR"; then
+	if ! python3 -c 'import os, sys; os.setgroups([]); os.setgid(int(sys.argv[1])); os.setuid(int(sys.argv[2])); sys.exit(0 if os.access(sys.argv[3], os.W_OK) else 1)' "$BORG_GID" "$BORG_UID" "$BACKUP_DIR"; then
 		echo "ERROR: $BACKUP_DIR is missing or not writable by $BORG_USER." >&2
 		exit 1
 	fi
@@ -116,7 +116,7 @@ if [ -f "$CONFIG_DIR/ssh_host_ed25519_key.pub" ]; then
 	install_file 644 root root "$CONFIG_DIR/ssh_host_ed25519_key.pub" "$RUN_DIR/ssh/ssh_host_ed25519_key.pub"
 fi
 
-# authorized_keys is supplied read-only via /config and staged into /run/ssh/borg.
+# authorized_keys is supplied read-only via /config and staged at /run/ssh/authorized_keys.
 # Every key line must strictly match `restrict,command="/usr/local/bin/borg-serve-wrapper..."`
 # to enforce per-client repository isolation and prevent shell injection or option overrides.
 if [ ! -e "$CONFIG_DIR/authorized_keys" ]; then

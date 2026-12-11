@@ -215,6 +215,9 @@ assert_eq "per-key --restrict-to-path equal to root exits 1" "1" "$RC"
 run_wrapper --restrict-to-path "$TMP_DIR/backup/client1/.."
 assert_eq "per-key --restrict-to-path resolving to root exits 1" "1" "$RC"
 
+run_wrapper --restrict-to-path=
+assert_eq "empty --restrict-to-path= exits 1" "1" "$RC"
+
 # 16. Non-blocking UNIX datagram audit socket (live listener + stale socket with no listener)
 python3 - "$TMP_DIR/borg-wrapper.sock" "$TMP_DIR/audit.log" <<'PYEOF' &
 import socket, sys

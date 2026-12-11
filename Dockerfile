@@ -44,9 +44,7 @@ RUN getent group "${BORG_GID}" >/dev/null || groupadd --gid "${BORG_GID}" borg \
        --gid "${BORG_GID}" \
        --shell /bin/sh borg \
     && usermod -p '*' borg \
-    && mkdir -p /home/borg/.ssh /run/sshd /config /backup \
-    && chown "borg:${BORG_GID}" /home/borg/.ssh \
-    && chmod 700 /home/borg/.ssh
+    && mkdir -p /run/sshd /config /backup
 
 COPY entrypoint.sh /entrypoint.sh
 COPY borg-serve-wrapper.sh /usr/local/bin/borg-serve-wrapper
