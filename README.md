@@ -46,8 +46,8 @@ chmod 700 /volume1/borg-ssh-config
 ssh-keygen -q -t ed25519 -N '' -f /volume1/borg-ssh-config/ssh_host_ed25519_key
 
 # Authorised client keys (one per line, with restrict and per-client path isolation)
-cat > /volume1/borg-ssh-config/authorized_keys <<'EOF'
-restrict,command="/usr/local/bin/borg-serve-wrapper --restrict-to-path /backup/myrepo" ssh-ed25519 AAAA... client1
+cat >> /volume1/borg-ssh-config/authorized_keys <<'EOF'
+restrict,command="/usr/local/bin/borg-serve-wrapper --restrict-to-path /backup/myrepo" <ssh-ed25519 AAAA... client1>
 EOF
 chmod 600 /volume1/borg-ssh-config/authorized_keys
 sudo chown -R root:root /volume1/borg-ssh-config
