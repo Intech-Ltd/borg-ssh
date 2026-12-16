@@ -11,8 +11,8 @@ services:
     init: true
     read_only: true
 
+    # Omit `cpus`: Synology DS223 kernel lacks CPU CFS quota/period support.
     mem_limit: ${BORG_MEM_LIMIT:-512m}
-    cpus: "1.0"
     pids_limit: 64
 
     ports:
