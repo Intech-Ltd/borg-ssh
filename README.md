@@ -45,7 +45,8 @@ chmod 700 /volume1/borg-ssh-config
 # SSH host key
 ssh-keygen -q -t ed25519 -N '' -f /volume1/borg-ssh-config/ssh_host_ed25519_key
 
-# Authorised client keys (one per line, with restrict and per-client path isolation)
+# Authorised client keys (one per line, with restrict and per-client path
+# isolation). Run `docker compose restart` after changing this file.
 cat >> /volume1/borg-ssh-config/authorized_keys <<'EOF'
 restrict,command="/usr/local/bin/borg-serve-wrapper --restrict-to-path /backup/myrepo" <ssh-ed25519 AAAA... client1>
 EOF
@@ -62,17 +63,27 @@ BIND_IP=192.168.1.10 docker compose up -d --build
 
 ## Client usage
 
+Initialise the repo, e.g.:
+
 ```sh
 export BORG_REPO="ssh://borg@nas:2222/backup/myrepo"
 export BORG_RSH="ssh -i ~/.ssh/borg_key -o IdentitiesOnly=yes"
 
 borg init --encryption=repokey
-borg create ::{now} /path/to/data
-borg list
 ```
 
 `IdentitiesOnly=yes` is recommended: if the local agent holds many keys, `sshd`
 may exhaust its authentication attempts before offering the right one.
+
+Set a passphrase, make a note of it (e.g. in a password manager) and save it to a file (e.g. `~/.borg_passphrase`, mode `0600`).
+
+Run a backup and list available backups, e.g.:
+
+```sh
+export BORG_PASSCOMMAND="cat ~/.borg_passphrase"
+borg create ::{now} /path/to/data
+borg list
+```
 
 ## Optional hardening
 
